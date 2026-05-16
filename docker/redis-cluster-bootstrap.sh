@@ -24,10 +24,12 @@ fi
 
 exec redis-server \
   --port 6379 \
+  --dir /data \
   --cluster-enabled yes \
-  --cluster-config-file nodes.conf \
+  --cluster-config-file /data/nodes.conf \
   --cluster-node-timeout 5000 \
   --appendonly yes \
+  --appendfilename appendonly.aof \
   --protected-mode no \
   --cluster-announce-ip "${ANNOUNCE}" \
   --cluster-announce-port "${CLUSTER_ANNOUNCE_CLIENT_PORT}" \

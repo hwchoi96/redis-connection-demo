@@ -1,6 +1,8 @@
 spring:
   application:
     name: redis_demo
+  cache:
+    type: redis # @Cacheable → CacheConfig 의 RedisCacheManager (Standalone DB 0); TTL 은 cacheNames 의 #1m 등
 
 # Swagger UI: /swagger-ui.html , OpenAPI JSON: /v3/api-docs (springdoc)
 springdoc:

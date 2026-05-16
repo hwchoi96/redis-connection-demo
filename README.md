@@ -32,6 +32,12 @@ cd docker
 docker compose up -d
 ```
 
+### 네트워크·볼륨
+
+- **네트워크**: `redis-demo` 브리지 하나에 **Standalone, 클러스터 6노드, init** 을 모두 연결한다. 노드 간 `redis-c1` … 호스트명으로 통신한다.
+- **볼륨**: 클러스터 노드마다 `redis-cluster-N-data` → 컨테이너 `/data` (슬롯 설정·AOF). Standalone 은 `redis-standalone-data` → `/data`.
+- 토폴로지를 완전히 초기화할 때: `docker compose down -v` 후 다시 `up`.
+
 ### 구성 요약
 
 | 구분 | 호스트 포트 | 설명 |

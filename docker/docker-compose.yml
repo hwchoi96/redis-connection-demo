@@ -1,15 +1,26 @@
 # Redis Standalone: localhost:6380
-# Redis Cluster: localhost TCP 7001–7006, cluster bus 노출 17001–17006
+# Redis Cluster: localhost TCP 7001–7006 (cluster bus 호스트 매핑 17001–17006)
 #
-# Spring 은 보통 CLUSTER SLOTS 이후 브리지 IP(예: 172.x) 로 붙지 못해 타임아웃 난다.
-# 그래서 announce 는 host-gateway IP(+ /etc/hosts 의 host.docker.internal) + 호스트 매핑 포트(700x)를 쓴다.
-# ping 없음: bootstrap 스크립트가 /etc/hosts 에서 게이트웨이 IPv4 만 읽는다.
+# Standalone·클러스터·init 모두 동일 네트워크(redis-demo)에 둔다.
+# 클러스터 노드는 노드별 named volume(/data) + bootstrap 스크립트를 마운트한다.
+# 호스트(Spring)용 announce: host.docker.internal 게이트웨이 IP + 호스트 포트 700x / 1700x
 #
 #   docker compose up -d
-#   상태 꼬임: docker compose down && docker compose up -d
+#   상태 꼬임: docker compose down -v && docker compose up -d
 
 networks:
   redis-demo:
+    name: redis-demo
+    driver: bridge
+
+volumes:
+  redis-standalone-data:
+  redis-cluster-1-data:
+  redis-cluster-2-data:
+  redis-cluster-3-data:
+  redis-cluster-4-data:
+  redis-cluster-5-data:
+  redis-cluster-6-data:
 
 x-redis-cluster-node: &redis-cluster-node
   image: redis:7-alpine
@@ -18,8 +29,6 @@ x-redis-cluster-node: &redis-cluster-node
     - redis-demo
   extra_hosts:
     - "host.docker.internal:host-gateway"
-  volumes:
-    - ./redis-cluster-bootstrap.sh:/bootstrap.sh:ro
   healthcheck:
     test: ["CMD", "redis-cli", "-p", "6379", "ping"]
     interval: 2s
@@ -36,6 +45,8 @@ services:
       - redis-demo
     ports:
       - "6380:6379"
+    volumes:
+      - redis-standalone-data:/data
     restart: unless-stopped
 
   redis-c1:
@@ -44,9 +55,14 @@ services:
     environment:
       CLUSTER_ANNOUNCE_CLIENT_PORT: "7001"
       CLUSTER_ANNOUNCE_BUS_PORT: "17001"
+    networks:
+      - redis-demo
     ports:
       - "7001:6379"
       - "17001:16379"
+    volumes:
+      - redis-cluster-1-data:/data
+      - ./redis-cluster-bootstrap.sh:/bootstrap.sh:ro
 
   redis-c2:
     <<: *redis-cluster-node
@@ -54,9 +70,14 @@ services:
     environment:
       CLUSTER_ANNOUNCE_CLIENT_PORT: "7002"
       CLUSTER_ANNOUNCE_BUS_PORT: "17002"
+    networks:
+      - redis-demo
     ports:
       - "7002:6379"
       - "17002:16379"
+    volumes:
+      - redis-cluster-2-data:/data
+      - ./redis-cluster-bootstrap.sh:/bootstrap.sh:ro
 
   redis-c3:
     <<: *redis-cluster-node
@@ -64,9 +85,14 @@ services:
     environment:
       CLUSTER_ANNOUNCE_CLIENT_PORT: "7003"
       CLUSTER_ANNOUNCE_BUS_PORT: "17003"
+    networks:
+      - redis-demo
     ports:
       - "7003:6379"
       - "17003:16379"
+    volumes:
+      - redis-cluster-3-data:/data
+      - ./redis-cluster-bootstrap.sh:/bootstrap.sh:ro
 
   redis-c4:
     <<: *redis-cluster-node
@@ -74,9 +100,14 @@ services:
     environment:
       CLUSTER_ANNOUNCE_CLIENT_PORT: "7004"
       CLUSTER_ANNOUNCE_BUS_PORT: "17004"
+    networks:
+      - redis-demo
     ports:
       - "7004:6379"
       - "17004:16379"
+    volumes:
+      - redis-cluster-4-data:/data
+      - ./redis-cluster-bootstrap.sh:/bootstrap.sh:ro
 
   redis-c5:
     <<: *redis-cluster-node
@@ -84,9 +115,14 @@ services:
     environment:
       CLUSTER_ANNOUNCE_CLIENT_PORT: "7005"
       CLUSTER_ANNOUNCE_BUS_PORT: "17005"
+    networks:
+      - redis-demo
     ports:
       - "7005:6379"
       - "17005:16379"
+    volumes:
+      - redis-cluster-5-data:/data
+      - ./redis-cluster-bootstrap.sh:/bootstrap.sh:ro
 
   redis-c6:
     <<: *redis-cluster-node
@@ -94,9 +130,14 @@ services:
     environment:
       CLUSTER_ANNOUNCE_CLIENT_PORT: "7006"
       CLUSTER_ANNOUNCE_BUS_PORT: "17006"
+    networks:
+      - redis-demo
     ports:
       - "7006:6379"
       - "17006:16379"
+    volumes:
+      - redis-cluster-6-data:/data
+      - ./redis-cluster-bootstrap.sh:/bootstrap.sh:ro
 
   redis-cluster-init:
     image: redis:7-alpine
