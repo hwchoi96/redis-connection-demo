@@ -1,0 +1,163 @@
+# Redis Standalone: localhost:6380
+# Redis Cluster (3 masters + 3 replicas): localhost:7001–7006 (cluster bus 17001–17006)
+# Cluster nodes use host.docker.internal in announce so host and containers share the same topology view.
+
+x-redis-cluster-node: &redis-cluster-node
+  image: redis:7-alpine
+  restart: unless-stopped
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  healthcheck:
+    test: ["CMD", "redis-cli", "-p", "6379", "ping"]
+    interval: 2s
+    timeout: 3s
+    retries: 20
+    start_period: 5s
+
+services:
+  redis-standalone:
+    image: redis:7-alpine
+    container_name: redis-standalone
+    ports:
+      - "6380:6379"
+    restart: unless-stopped
+
+  redis-c1:
+    <<: *redis-cluster-node
+    container_name: redis-cluster-1
+    ports:
+      - "7001:6379"
+      - "17001:16379"
+    command: >
+      redis-server
+      --port 6379
+      --cluster-enabled yes
+      --cluster-config-file nodes.conf
+      --cluster-node-timeout 5000
+      --appendonly yes
+      --protected-mode no
+      --cluster-announce-ip host.docker.internal
+      --cluster-announce-port 7001
+      --cluster-announce-bus-port 17001
+
+  redis-c2:
+    <<: *redis-cluster-node
+    container_name: redis-cluster-2
+    ports:
+      - "7002:6379"
+      - "17002:16379"
+    command: >
+      redis-server
+      --port 6379
+      --cluster-enabled yes
+      --cluster-config-file nodes.conf
+      --cluster-node-timeout 5000
+      --appendonly yes
+      --protected-mode no
+      --cluster-announce-ip host.docker.internal
+      --cluster-announce-port 7002
+      --cluster-announce-bus-port 17002
+
+  redis-c3:
+    <<: *redis-cluster-node
+    container_name: redis-cluster-3
+    ports:
+      - "7003:6379"
+      - "17003:16379"
+    command: >
+      redis-server
+      --port 6379
+      --cluster-enabled yes
+      --cluster-config-file nodes.conf
+      --cluster-node-timeout 5000
+      --appendonly yes
+      --protected-mode no
+      --cluster-announce-ip host.docker.internal
+      --cluster-announce-port 7003
+      --cluster-announce-bus-port 17003
+
+  redis-c4:
+    <<: *redis-cluster-node
+    container_name: redis-cluster-4
+    ports:
+      - "7004:6379"
+      - "17004:16379"
+    command: >
+      redis-server
+      --port 6379
+      --cluster-enabled yes
+      --cluster-config-file nodes.conf
+      --cluster-node-timeout 5000
+      --appendonly yes
+      --protected-mode no
+      --cluster-announce-ip host.docker.internal
+      --cluster-announce-port 7004
+      --cluster-announce-bus-port 17004
+
+  redis-c5:
+    <<: *redis-cluster-node
+    container_name: redis-cluster-5
+    ports:
+      - "7005:6379"
+      - "17005:16379"
+    command: >
+      redis-server
+      --port 6379
+      --cluster-enabled yes
+      --cluster-config-file nodes.conf
+      --cluster-node-timeout 5000
+      --appendonly yes
+      --protected-mode no
+      --cluster-announce-ip host.docker.internal
+      --cluster-announce-port 7005
+      --cluster-announce-bus-port 17005
+
+  redis-c6:
+    <<: *redis-cluster-node
+    container_name: redis-cluster-6
+    ports:
+      - "7006:6379"
+      - "17006:16379"
+    command: >
+      redis-server
+      --port 6379
+      --cluster-enabled yes
+      --cluster-config-file nodes.conf
+      --cluster-node-timeout 5000
+      --appendonly yes
+      --protected-mode no
+      --cluster-announce-ip host.docker.internal
+      --cluster-announce-port 7006
+      --cluster-announce-bus-port 17006
+
+  redis-cluster-init:
+    image: redis:7-alpine
+    container_name: redis-cluster-init
+    restart: "no"
+    depends_on:
+      redis-c1:
+        condition: service_healthy
+      redis-c2:
+        condition: service_healthy
+      redis-c3:
+        condition: service_healthy
+      redis-c4:
+        condition: service_healthy
+      redis-c5:
+        condition: service_healthy
+      redis-c6:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command: >
+      sh -c '
+      sleep 3 &&
+      redis-cli --cluster create
+      host.docker.internal:7001
+      host.docker.internal:7002
+      host.docker.internal:7003
+      host.docker.internal:7004
+      host.docker.internal:7005
+      host.docker.internal:7006
+      --cluster-replicas 1 --cluster-yes
+      '
