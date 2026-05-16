@@ -1,23 +1,39 @@
 # Redis Standalone: localhost:6380
-# Redis Cluster (3 masters + 3 replicas): localhost:7001–7006 (cluster bus 17001–17006)
-# Cluster nodes use host.docker.internal in announce so host and containers share the same topology view.
+# Redis Cluster: localhost TCP 7001–7006, cluster bus 노출 17001–17006
+#
+# Spring 은 보통 CLUSTER SLOTS 이후 브리지 IP(예: 172.x) 로 붙지 못해 타임아웃 난다.
+# 그래서 announce 는 host-gateway IP(+ /etc/hosts 의 host.docker.internal) + 호스트 매핑 포트(700x)를 쓴다.
+# ping 없음: bootstrap 스크립트가 /etc/hosts 에서 게이트웨이 IPv4 만 읽는다.
+#
+#   docker compose up -d
+#   상태 꼬임: docker compose down && docker compose up -d
+
+networks:
+  redis-demo:
 
 x-redis-cluster-node: &redis-cluster-node
   image: redis:7-alpine
   restart: unless-stopped
+  networks:
+    - redis-demo
   extra_hosts:
     - "host.docker.internal:host-gateway"
+  volumes:
+    - ./redis-cluster-bootstrap.sh:/bootstrap.sh:ro
   healthcheck:
     test: ["CMD", "redis-cli", "-p", "6379", "ping"]
     interval: 2s
     timeout: 3s
-    retries: 20
-    start_period: 5s
+    retries: 30
+    start_period: 8s
+  command: ["sh", "/bootstrap.sh"]
 
 services:
   redis-standalone:
     image: redis:7-alpine
     container_name: redis-standalone
+    networks:
+      - redis-demo
     ports:
       - "6380:6379"
     restart: unless-stopped
@@ -25,115 +41,69 @@ services:
   redis-c1:
     <<: *redis-cluster-node
     container_name: redis-cluster-1
+    environment:
+      CLUSTER_ANNOUNCE_CLIENT_PORT: "7001"
+      CLUSTER_ANNOUNCE_BUS_PORT: "17001"
     ports:
       - "7001:6379"
       - "17001:16379"
-    command: >
-      redis-server
-      --port 6379
-      --cluster-enabled yes
-      --cluster-config-file nodes.conf
-      --cluster-node-timeout 5000
-      --appendonly yes
-      --protected-mode no
-      --cluster-announce-ip host.docker.internal
-      --cluster-announce-port 7001
-      --cluster-announce-bus-port 17001
 
   redis-c2:
     <<: *redis-cluster-node
     container_name: redis-cluster-2
+    environment:
+      CLUSTER_ANNOUNCE_CLIENT_PORT: "7002"
+      CLUSTER_ANNOUNCE_BUS_PORT: "17002"
     ports:
       - "7002:6379"
       - "17002:16379"
-    command: >
-      redis-server
-      --port 6379
-      --cluster-enabled yes
-      --cluster-config-file nodes.conf
-      --cluster-node-timeout 5000
-      --appendonly yes
-      --protected-mode no
-      --cluster-announce-ip host.docker.internal
-      --cluster-announce-port 7002
-      --cluster-announce-bus-port 17002
 
   redis-c3:
     <<: *redis-cluster-node
     container_name: redis-cluster-3
+    environment:
+      CLUSTER_ANNOUNCE_CLIENT_PORT: "7003"
+      CLUSTER_ANNOUNCE_BUS_PORT: "17003"
     ports:
       - "7003:6379"
       - "17003:16379"
-    command: >
-      redis-server
-      --port 6379
-      --cluster-enabled yes
-      --cluster-config-file nodes.conf
-      --cluster-node-timeout 5000
-      --appendonly yes
-      --protected-mode no
-      --cluster-announce-ip host.docker.internal
-      --cluster-announce-port 7003
-      --cluster-announce-bus-port 17003
 
   redis-c4:
     <<: *redis-cluster-node
     container_name: redis-cluster-4
+    environment:
+      CLUSTER_ANNOUNCE_CLIENT_PORT: "7004"
+      CLUSTER_ANNOUNCE_BUS_PORT: "17004"
     ports:
       - "7004:6379"
       - "17004:16379"
-    command: >
-      redis-server
-      --port 6379
-      --cluster-enabled yes
-      --cluster-config-file nodes.conf
-      --cluster-node-timeout 5000
-      --appendonly yes
-      --protected-mode no
-      --cluster-announce-ip host.docker.internal
-      --cluster-announce-port 7004
-      --cluster-announce-bus-port 17004
 
   redis-c5:
     <<: *redis-cluster-node
     container_name: redis-cluster-5
+    environment:
+      CLUSTER_ANNOUNCE_CLIENT_PORT: "7005"
+      CLUSTER_ANNOUNCE_BUS_PORT: "17005"
     ports:
       - "7005:6379"
       - "17005:16379"
-    command: >
-      redis-server
-      --port 6379
-      --cluster-enabled yes
-      --cluster-config-file nodes.conf
-      --cluster-node-timeout 5000
-      --appendonly yes
-      --protected-mode no
-      --cluster-announce-ip host.docker.internal
-      --cluster-announce-port 7005
-      --cluster-announce-bus-port 17005
 
   redis-c6:
     <<: *redis-cluster-node
     container_name: redis-cluster-6
+    environment:
+      CLUSTER_ANNOUNCE_CLIENT_PORT: "7006"
+      CLUSTER_ANNOUNCE_BUS_PORT: "17006"
     ports:
       - "7006:6379"
       - "17006:16379"
-    command: >
-      redis-server
-      --port 6379
-      --cluster-enabled yes
-      --cluster-config-file nodes.conf
-      --cluster-node-timeout 5000
-      --appendonly yes
-      --protected-mode no
-      --cluster-announce-ip host.docker.internal
-      --cluster-announce-port 7006
-      --cluster-announce-bus-port 17006
 
   redis-cluster-init:
     image: redis:7-alpine
     container_name: redis-cluster-init
     restart: "no"
+    networks:
+      - redis-demo
     depends_on:
       redis-c1:
         condition: service_healthy
@@ -149,15 +119,26 @@ services:
         condition: service_healthy
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    command: >
-      sh -c '
-      sleep 3 &&
-      redis-cli --cluster create
-      host.docker.internal:7001
-      host.docker.internal:7002
-      host.docker.internal:7003
-      host.docker.internal:7004
-      host.docker.internal:7005
-      host.docker.internal:7006
-      --cluster-replicas 1 --cluster-yes
-      '
+    command:
+      - sh
+      - -ec
+      - |
+        for host in redis-c1 redis-c2 redis-c3 redis-c4 redis-c5 redis-c6; do
+          attempts=0
+          until redis-cli -h "$$host" -p 6379 ping 2>/dev/null | grep -q PONG; do
+            attempts=$$((attempts+1))
+            if [ "$$attempts" -gt 90 ]; then
+              echo "timeout waiting for $$host"; exit 1
+            fi
+            sleep 1
+          done
+        done
+        if redis-cli -h redis-c1 -p 6379 cluster info 2>/dev/null | grep -q 'cluster_state:ok'; then
+          echo 'cluster already formed'; exit 0
+        fi
+        ANNOUNCE=$$(grep host.docker.internal /etc/hosts | grep -v '^[[:space:]]*#' | grep -v '::' | head -n1 | awk '{print $$1; exit}')
+        test -n "$$ANNOUNCE"
+        exec redis-cli --cluster create \
+          "$$ANNOUNCE:7001" "$$ANNOUNCE:7002" "$$ANNOUNCE:7003" \
+          "$$ANNOUNCE:7004" "$$ANNOUNCE:7005" "$$ANNOUNCE:7006" \
+          --cluster-replicas 1 --cluster-yes

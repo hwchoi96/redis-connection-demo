@@ -1,0 +1,37 @@
+spring:
+  application:
+    name: redis_demo
+
+# Swagger UI: /swagger-ui.html , OpenAPI JSON: /v3/api-docs (springdoc)
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+
+app:
+  redis:
+    # Spring Data(Lettuce) + Redisson 이 동일한 standalone / cluster 항목(app.redis.standalone.*, app.redis.cluster.*) 을 참조한다.
+    standalone: # 접속 정보는 전부 여기서만 지정(Java 필드 기본값 없음)
+      host: localhost # Redis 호스트
+      port: 6380 # docker-compose 에서 노출한 Standalone 포트
+      database: 0 # DB 인덱스 (명시 필요; 미설정 시 애플리케이션 기동 시 검증 에러)
+    cluster:
+      nodes: # CLUSTER SLOTS 조회 시작점으로 쓰이는 노드 하나 이상(host:port)
+        - localhost:7001 # 예: 클러스터 시드
+      max-redirects: 5 # 슬롯 불일치 시 MOVED 따라갈 최대 횟수
+      lettuce: # Lettuce 클러스터 클라이언트 전용(미설정이면 코드에서 단순 팩토리)
+        read-from: MASTER # 마스터로만 라우팅(읽기/쓰기); 레플리카 분산 시 REPLICA_PREFERRED 등
+        connect-timeout: 10s # TCP 연결 타임아웃(토폴로지·MOVED 시 노드별 소켓)
+        command-timeout: 15s # CLUSTER SLOTS 등 명령 응답; 짧게 두면 타임아웃이 많이 난다
+        validate-cluster-node-membership: false # Docker 게이트웨이 IP 노출 클러스터에서 검증이 불필요/해깔릴 때
+        topology-refresh: # 장애 후 슬롯 맵 재학습 규칙
+          enabled: true # 다른 토폴로지 필드를 쓰려면 필수 스위치
+          period: 1m # 주기적 재조회
+          adaptive: true # 이벤트 기반(재연결·MOVED 등) 재조회
+          dynamic-refresh-sources: true # 시드 외 노드도 토폴로지 조회에 사용할지
+          adaptive-triggers-timeout: 30s # adaptive 버스트 묶음 상한
+          refresh-triggers-reconnect-attempts: 5 # 재연결 트리거당 재시도
+          close-stale-connections: true # 노드 교체 후 남은 구 연결 정리
