@@ -100,6 +100,12 @@ public class AppRedisProperties {
          */
         private Integer maxRedirects;
 
+        /**
+         * 토폴로지·MOVED 로 받은 노드 호스트를 이 값으로 바꿔 접속한다. Docker 가 announce 한 게이트웨이 IP(192.168.65.x)를
+         * 호스트 JVM 이 못 붙을 때 {@code localhost} 등으로 지정한다. 포트(700x)는 그대로 둔다.
+         */
+        private String clientConnectHost;
+
         /** 클러스터 전용 Lettuce 튜닝(토폴로지 리프레시 등). 생략 시 Spring Data 기본 팩토리만 사용한다. */
         private final Lettuce lettuce = new Lettuce();
 
@@ -133,6 +139,14 @@ public class AppRedisProperties {
 
         public void setMaxRedirects(Integer maxRedirects) {
             this.maxRedirects = maxRedirects;
+        }
+
+        public String getClientConnectHost() {
+            return clientConnectHost;
+        }
+
+        public void setClientConnectHost(String clientConnectHost) {
+            this.clientConnectHost = clientConnectHost;
         }
 
         public Lettuce getLettuce() {

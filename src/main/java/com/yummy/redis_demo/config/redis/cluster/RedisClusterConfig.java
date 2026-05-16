@@ -6,6 +6,7 @@ import io.lettuce.core.ReadFrom;
 import io.lettuce.core.SocketOptions;
 import io.lettuce.core.cluster.ClusterClientOptions;
 import io.lettuce.core.cluster.ClusterTopologyRefreshOptions;
+import io.lettuce.core.resource.DefaultClientResources;
 import java.util.Locale;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
@@ -41,12 +42,12 @@ public class RedisClusterConfig {
             configuration.setPassword(RedisPassword.of(cfg.getPassword()));
         }
 
-        /* Lettuce 전용 속성이 없으면 단순 생성자로 충분하다. */
-        if (!usesCustomLettuce(cfg.getLettuce())) {
+        if (!needsLettuceClientConfiguration(cfg)) {
             return new LettuceConnectionFactory(configuration);
         }
 
-        LettuceClientConfiguration clientConfiguration = lettuceClientConfiguration(cfg.getLettuce());
+        LettuceClientConfiguration clientConfiguration =
+                lettuceClientConfiguration(cfg.getLettuce(), cfg.getClientConnectHost());
         return new LettuceConnectionFactory(configuration, clientConfiguration);
     }
 
@@ -54,6 +55,10 @@ public class RedisClusterConfig {
     public RedisTemplate<String, String> redisClusterTemplate(
             @Qualifier("redisClusterConnectionFactory") RedisConnectionFactory connectionFactory) {
         return RedisTemplateFactory.stringTemplate(connectionFactory);
+    }
+
+    private static boolean needsLettuceClientConfiguration(AppRedisProperties.Cluster cfg) {
+        return StringUtils.hasText(cfg.getClientConnectHost()) || usesCustomLettuce(cfg.getLettuce());
     }
 
     /**
@@ -101,9 +106,16 @@ public class RedisClusterConfig {
     }
 
     /** 속성 순서와 무관하게 빌더에 안전하게 반영되도록 한 곳으로 모았다. */
-    private static LettuceClientConfiguration lettuceClientConfiguration(AppRedisProperties.Lettuce lettuce) {
+    private static LettuceClientConfiguration lettuceClientConfiguration(
+            AppRedisProperties.Lettuce lettuce, String clientConnectHost) {
         LettuceClientConfiguration.LettuceClientConfigurationBuilder builder =
                 LettuceClientConfiguration.builder();
+
+        if (StringUtils.hasText(clientConnectHost)) {
+            builder.clientResources(DefaultClientResources.builder()
+                    .socketAddressResolver(ClusterClientSocketAddressResolver.create(clientConnectHost))
+                    .build());
+        }
 
         ReadFrom readFrom = parseReadFrom(lettuce.getReadFrom());
         if (readFrom != null) {

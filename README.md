@@ -125,10 +125,13 @@ Redis 접속은 모두 **`app.redis.*`** 아래에 둡니다.
 - Docker 스택이 떠 있는지 확인: `docker compose ps`
 - Standalone만 쓸 때는 **6380**, 클러스터 API는 **7001~7006**이 열려 있어야 합니다.
 
-### 클러스터만 타임아웃
+### 클러스터만 타임아웃 (`192.168.65.254:7001` 등)
 
-- **VPN**이 Docker 데스크톱 게이트웨이 대역(예: `192.168.65.*`)을 가로막는 경우가 있습니다. VPN 끄기·split tunnel·허용 목록을 확인하세요.
-- `application.yaml`의 `app.redis.cluster.lettuce.command-timeout` / `connect-timeout`을 환경에 맞게 늘려 볼 수 있습니다.
+Docker 가 announce 한 **게이트웨이 IP**로 Lettuce 가 붙으려다 실패하는 경우가 많습니다.  
+`application.yaml`에 **`app.redis.cluster.client-connect-host: localhost`** 가 있으면, 토폴로지에서 받은 호스트를 **localhost**로 바꾸고 포트 **700x**는 그대로 씁니다.
+
+- **VPN**이 Docker 게이트웨이 대역을 막아도 위 설정으로 우회되는 경우가 많습니다.
+- 그래도 안 되면 `app.redis.cluster.lettuce.connect-timeout` / `command-timeout` 조정.
 
 ### `redis-cli`가 없을 때
 

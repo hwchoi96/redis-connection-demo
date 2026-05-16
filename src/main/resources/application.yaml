@@ -23,6 +23,7 @@ app:
     cluster:
       nodes: # CLUSTER SLOTS 조회 시작점으로 쓰이는 노드 하나 이상(host:port)
         - localhost:7001 # 예: 클러스터 시드
+      client-connect-host: localhost # CLUSTER SLOTS 의 192.168.65.x 등 → 이 호스트로 치환(포트 700x 유지)
       max-redirects: 5 # 슬롯 불일치 시 MOVED 따라갈 최대 횟수
       lettuce: # Lettuce 클러스터 클라이언트 전용(미설정이면 코드에서 단순 팩토리)
         read-from: MASTER # 마스터로만 라우팅(읽기/쓰기); 레플리카 분산 시 REPLICA_PREFERRED 등
